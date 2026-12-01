@@ -5,6 +5,8 @@ description: "Use when a reviewer asks for a brief on a pull request, branch, di
 
 Write one brief that shows the reviewer where to look, what to run and what remains open. Print it in this session. Create a copy only if the reviewer asks. Stay read-only: no comments, approvals, merges, pushes, workflow triggers or edits to the reviewed work.
 
+Never open or print a `.env` file, a `.env.*` file or a secret of the reviewed work. Check path names before reading diffs, source or test output. If the change touches such a file, name the file in “Not covered” and say its contents were not read. Pass this rule to every helper. If a secret appears unexpectedly, stop reading that source and leave the secret out of every output.
+
 Read [the brief format](references/brief.md) and [limits](references/limits.md). Load just the matching input guide:
 
 - [Pull request](references/pull-request.md) for a number or link.
@@ -24,7 +26,7 @@ The last line gives the stages actually run, the number of distinct agents inclu
 
 ## Attention
 
-Use the highest level supported by the inventory and the changed source. Record the observation that set it. You may raise the level with a specific reason.
+Use the highest level required by the observed changes. Name the rule that applies and the observation behind it. Never lower the level the rules give. You may raise it. If you do, write “raised because” and give the specific reason.
 
 | Minimum | Observed change |
 | --- | --- |

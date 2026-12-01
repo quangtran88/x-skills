@@ -41,6 +41,30 @@ GAP = re.compile(r"^(?:Missing|Partly done|Contradicts the plan|Outside the requ
 AREA = re.compile(r"\b(?:" + "|".join(AREAS) + r")\b", re.IGNORECASE)
 AREA_ORDER = {area.lower(): position for position, area in enumerate(AREAS)}
 ABBREVIATION = re.compile(r"\b(?:a\.m\.|p\.m\.|e\.g\.|i\.e\.|vs\.|etc\.|U\.S\.)", re.IGNORECASE)
+COVERAGE_COUNT = re.compile(r"Unchecked claims: ([0-9]+)\.")
+COVERAGE_NOTE = re.compile(r"This count includes [\w -]+ (?:above|below)\.")
+NO_COVERAGE_GAPS = "No further coverage gaps recorded."
+NO_SCOPE_GAPS = "No further scope gaps recorded."
+OUTCOME = r"(?:approve|merge|ship|accept|reject|land|sign off|request changes)"
+HEADER_VERDICT = re.compile(
+    rf"(?:^|[.!?]\s+)(?:please\s+)?(?:(?:just|simply|immediately)\s+)?{OUTCOME}\b"
+    rf"|(?:^|[.!?]\s+)(?:(?:you|we)\s+)?(?:should|must|go ahead and|ready to|safe to|okay to)\s+{OUTCOME}\b"
+    r"|\bI (?:recommend|suggest)\b"
+    r"|\b(?:it|this|the change) (?:is|seems|looks) (?:safe|ready|good)\b"
+    r"|\b(?:looks? good|safe as is|all clear|risk[- ]free|nothing (?:else )?(?:is )?wrong"
+    r"|no (?:(?:known|remaining) )?(?:issues|problems|blockers))\b",
+    re.IGNORECASE,
+)
+FACTUAL_REASON = re.compile(
+    r"\b(?:because|since|given that|seeing that|as shown by|considering that)\b"
+    r"|[,;]\s+(?:(?:and|as|but|while)\s+)?(?:all|it|the|they|this|we|which|whose)\b",
+    re.IGNORECASE,
+)
+QUESTION_START = re.compile(
+    r"^(?:am|are|can|could|did|do|does|has|have|how|is|may|must|should|was|were|what|when|where|which|who|why|will|would)\b",
+    re.IGNORECASE,
+)
+STATEMENT_START = re.compile(r"^(?:a|an|i|it|the|this|that|these|those|they|there|we)\b", re.IGNORECASE)
 NOTE = "Approver's note (what I checked and what I decided): ______"
 PROVENANCE = re.compile(r"Made with: .+\. Agents: [1-9][0-9]*[^.]*.+\. Skipped: .+")
 
@@ -83,14 +107,12 @@ def items(lines):
 
 def check_section_limits(parts, errors):
     limits = {
-        "Not covered": (4, 2), "What users will see": (5, 2),
+        "What users will see": (5, 2),
         "Scope against the plan": (5, 2), "Proof": (8, 1),
         "Code design: look here first": (3, 2),
     }
     for name, (item_limit, sentence_limit) in limits.items():
         points = items(parts[name])
-        if name == "Not covered":
-            points = [item for item in points[1:] if not item[0].startswith("This count ")]
         if name == "Scope against the plan":
             points = [item for item in points[1:] if BULLET.match(item[0])]
             reverts = [item for item in points if BULLET.sub("", item[0]).startswith("A plain revert ")]
@@ -135,6 +157,16 @@ def check_section_limits(parts, errors):
             errors.append(f"{decisions[start][4:]} needs one question, recommendation and challenge in order.")
         elif not LINK.sub("", LABEL.split(closing[0])[0]).rstrip().endswith("?"):
             errors.append("End the decision question with a question mark.")
+        for line in closing:
+            prefix, _, body = line.partition(":")
+            if prefix not in ("Question", "Recommended", "Strongest case against") or LABEL.search(line):
+                continue
+            body = LINK.sub(lambda match: match[1], body).strip()
+            if (prefix == "Strongest case against" or FACTUAL_REASON.search(body)
+                or len(sentences(body)) > 1
+                or prefix == "Question" and not QUESTION_START.match(body)
+                or prefix == "Recommended" and STATEMENT_START.match(body)):
+                errors.append(f"Label the factual reason on the {prefix} line.")
         if any(not LABEL.search(line) for line in block[:-3]):
             errors.append("Label each decision's factual reasons.")
         if sum(len(sentences(LABEL.split(line)[0])) for line in block) > 8:
@@ -193,9 +225,12 @@ def check(text):
         ):
             errors.append("Ask for an independent first look on an in-depth change.")
     gaps = parts["Not covered"]
-    unchecked = re.fullmatch(r"Unchecked claims: ([0-9]+)\.", gaps[0]) if gaps else None
-    if len(gaps) < 2:
-        errors.append("List coverage gaps or say No further coverage gaps recorded.")
+    unchecked = COVERAGE_COUNT.fullmatch(gaps[0]) if gaps else None
+    coverage = gaps[1:]
+    if coverage and COVERAGE_NOTE.fullmatch(coverage[0]):
+        coverage = coverage[1:]
+    if not coverage or (NO_COVERAGE_GAPS in coverage and coverage != [NO_COVERAGE_GAPS]):
+        errors.append("List coverage gaps or use only the no-gaps line.")
     scope = parts["Scope against the plan"]
     if not scope or not scope[0].startswith("Plan:"):
         errors.append("Start the scope section with Plan:.")
@@ -274,6 +309,10 @@ def check(text):
             if target.startswith("#") and target[1:] not in anchors:
                 errors.append(f"Line {number}: missing evidence anchor {target}.")
         plain = LINK.sub(lambda match: match[1], line)
+        if active_section == HEADINGS[0]:
+            value = LABEL.split(plain.partition(":")[2])[0].strip().replace("**", "")
+            if HEADER_VERDICT.search(value):
+                errors.append(f"Line {number}: keep recommendations and assurances out of the Header.")
         if ";" in plain:
             errors.append(f"Line {number}: use separate sentences in place of a semicolon.")
         if chr(96) in plain and not (active_section == HEADINGS[4] and line in settings_lines):
@@ -287,10 +326,13 @@ def check(text):
             if len(re.findall(r"\S*\w\S*", sentence)) > 25:
                 errors.append(f"Line {number}: a sentence exceeds 25 words.")
         marks = list(LABEL.finditer(line))
+        if active_section == HEADINGS[1] and line in coverage and line != NO_COVERAGE_GAPS:
+            if not any(mark[1] == "not checked" for mark in marks):
+                errors.append(f"Line {number}: label each coverage gap not checked.")
         if not marks:
             if (active_section in (HEADINGS[3], HEADINGS[4], "Proof")
                 and line not in ("No user-facing change to describe.", "No further proof to add.")
-                or active_section == HEADINGS[5] and BULLET.match(line.lstrip())):
+                or active_section == HEADINGS[5] and line != NO_SCOPE_GAPS):
                 errors.append(f"Line {number}: label the claim.")
             continue
         label = marks[0][1]
@@ -299,7 +341,7 @@ def check(text):
             or not re.search(r"""[.!?]['"’”]? $""", line[:marks[0].start()])):
             errors.append(f"Line {number}: use one lowercase label at the end and explain it on first use only.")
         seen.add(label)
-        unchecked_count += label == "not checked"
+        unchecked_count += sum(mark[1] == "not checked" for mark in marks)
         retained_output = any(target.startswith("#") and target[1:] in anchors for _, target in links)
         reading_link = any(BLOB.fullmatch(target) or CHECK.fullmatch(target) for _, target in links)
         if label.startswith("checked by") and not (retained_output or label == "checked by reading" and reading_link):

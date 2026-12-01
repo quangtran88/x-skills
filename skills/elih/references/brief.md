@@ -19,20 +19,20 @@ For evidence with no durable address, cite an enclosing line of pinned evidence 
 
 ## Header
 
-Use four short lines with these prefixes, in order.
+Use four short lines with these prefixes, in order. Keep all recommendations and assurances below the coverage gaps.
 
 1. `Version studied:` Link the seven-character head to the full commit, or link the short snapshot hash to an evidence anchor showing the full hash. Put base or snapshot details on this line if needed.
-2. `Attention:` Start with Routine, Needs attention, or Always in depth. Give the observed reason in the same sentence and label it.
-3. `Review request:` Say what the reviewer needs to decide or do. For deep review ask them to open the evidence and form a view first.
+2. `Attention:` Start with Routine, Needs attention, or Always in depth. Name the rule that applies and the observation that meets it. If you raised the level, say “raised because” and name the reason. Keep the line to one labelled sentence.
+3. `Review request:` Say what decision or review action is needed. Leave the choice to the reviewer. For deep review ask them to open the evidence and form a view first.
 4. `User impact:` Give the effect in one factual sentence and label it. Use a second labelled line in the user section if needed.
 
 ## Not covered
 
-Start with `Unchecked claims: N.` Count every “not checked” claim printed anywhere. Then list up to four specific gaps, at most two sentences per point. These describe work you did not do. Include excluded areas, missing evidence and meaningful checks the reviewer should run. When there are no recorded gaps, use “No further coverage gaps recorded.”
+Start with `Unchecked claims: N.` Use the total number of **not checked** labels in the whole brief, including this list. List every specific coverage gap. The list has no cap. Use one sentence and one **not checked** label per line. Include excluded areas and missing evidence. When an excluded file contains secrets or is a .env file, name the file and say its contents were not read. When there are no recorded gaps, use “No further coverage gaps recorded.”
 
 ## Decisions for you
 
-Use up to five decision blocks, most important first. Each has a short `###` headline. Write what happens and to whom in at most three factual sentences. Write why it matters in at most two sentences. Use one sentence starting `Question:` and one starting `Recommended:`. Add one sentence starting `Strongest case against:` for the strongest challenge. Cite and label any factual reason. Keep a decision understandable without the other sections. If none requires judgment, use “No decision needed.” and one short reason.
+Use up to five decision blocks, most important first. Each has a short `###` headline. Write what happens and to whom in at most three factual sentences. Write why it matters in at most two sentences. Use one direct question starting `Question:` and one instruction starting `Recommended:`. Give factual reasons on labelled lines, including any factual premise in a question or recommendation. Add one labelled sentence starting `Strongest case against:` for the strongest challenge. Cite the evidence for checked facts. Keep a decision understandable without the other sections. If none requires judgment, use “No decision needed.” and one short reason.
 
 ## What users will see
 
@@ -48,7 +48,7 @@ List areas whose lack of change is supported together in one final `No change:` 
 
 ## Scope against the plan
 
-Start with `Plan:` and name the plan or say where it was unavailable. List up to five gaps, at most two sentences each. Start each gap with “Missing”, “Partly done”, “Contradicts the plan” or “Outside the request”. Use a short line if the comparison yielded no recorded gap. Give a supported claim about what a plain revert would undo here or under Proof if it matters.
+Start with a labelled `Plan:` line naming the plan or saying where it was unavailable. List up to five gaps, at most two sentences each. Start each gap with “Missing”, “Partly done”, “Contradicts the plan” or “Outside the request”. Label every scope claim, including prose outside the list. If the comparison yielded no gaps, use “No further scope gaps recorded.” Give a supported claim about what a plain revert would undo here or under Proof if it matters.
 
 ## Proof
 
