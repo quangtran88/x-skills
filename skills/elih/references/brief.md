@@ -13,7 +13,7 @@ End each factual claim with exactly one bold lowercase label on the same line. P
 | **stated by the author** | (The author says this.) |
 | **not checked** | (I could not verify this.) |
 
-Write the claim, then `. **label**`. Add the meaning in parentheses immediately after its first label. On later uses leave the meaning off. Keep labels separate from the prose sentence. Use “checked by reading” for outcomes reported by CI, and “checked by running” only for commands you ran. Link checked claims to exact pinned source lines, a specific result, or the retained command output. Link author statements to their source when possible. Link words already in the sentence. A link's text is normally two to four plain words. Use plain URLs with spaces encoded.
+Write the claim, then `. **label**`. Add the meaning in parentheses immediately after its first label. On later uses leave the meaning off. Keep labels separate from the prose sentence. Use “checked by reading” for outcomes reported by CI, and “checked by running” only for commands you ran. Link your own runs to retained command output under Proof. Link other checked claims to exact pinned source lines, a specific result or retained output. Link author statements to their source when possible. Link words already in the sentence. A link's text is normally two to four plain words. Encode spaces and parentheses in URLs when necessary.
 
 For evidence with no durable address, cite an enclosing line of pinned evidence in Proof via a link like `[the changed files](#evidence-1)`. At the end of Proof add a blockquoted line beginning `> <a id="evidence-1"></a>`, then give the source and exact relevant lines or the command, exit status and exact output. Put each continuation on a blockquoted line. Use a distinct positive integer for each anchor. Quote only what supports the claim and leave out sensitive text. Do not cite an anchor if the needed evidence cannot be shown. When command output is partial, make that explicit. Prefer immutable source or check links to keep the brief short.
 
@@ -36,7 +36,7 @@ Use up to five decision blocks, most important first. Each has a short `###` hea
 
 ## What users will see
 
-At most five bullet points, one or two sentences each, by kind of user. Use a separate line for each labelled sentence. Use one short line if there is no evidenced change to describe.
+At most five bullet points, one or two sentences each, by kind of user. Indent a second labelled line under its bullet. If there is no evidenced change, write “No user-facing change to describe.”
 
 ## Outside actions and changes to data and state
 
@@ -44,7 +44,7 @@ Cover these ten areas in order. Use an entry beginning with the bold area name a
 
 Emails and other messages to people, Outside services, Database, Record states, Jobs, Settings, Flags, Dependencies, AI prompts, Running cost.
 
-List areas whose lack of change is supported together in one final `No change:` line. Cite the evidence for that statement and label it. Use “not checked” for unknown areas with a grouped entry when evidence is missing. Do not group known and unknown findings into one claim.
+List areas whose lack of change is supported together in one final `No change:` line. Cite the evidence for that statement and label it. The word check skips the required area names on this line. For an unknown area, state what is missing and use “not checked”. If several areas share that gap, put their names together in the same bold heading.
 
 ## Scope against the plan
 
@@ -52,11 +52,11 @@ Start with `Plan:` and name the plan or say where it was unavailable. List up to
 
 ## Proof
 
-At most eight bullets, one claim per bullet with a label. Include what each result actually exercised. End with needed evidence excerpts in blockquotes. If there is no proof to add, use one short line.
+At most eight bullets, one claim per bullet with a label. Include what each result actually exercised. End with needed evidence excerpts in blockquotes that start with an anchor. If there is no proof to add, write “No further proof to add.”
 
 ## Code design: look here first
 
-Give at most three linked places and one question at each. Add a standalone `Run:` line with the existing command and the result to look for. If there is no useful command, say why. Use commands the reviewer can run on the pinned version with their normal safe test setup.
+Give at most three places. Link each to exact source or a retained evidence anchor and ask one question. If there is no source location, write “No specific place was available.” Add a standalone `Run:` line with the existing command and the result to look for. If there is no useful command, say why. Use commands the reviewer can run on the pinned version with their normal safe test setup.
 
 End with `Approver's note (what I checked and what I decided): ______` and a single `Made with:` line. Use the pattern “Made with: [stages]. Agents: [count and models]. Skipped: [stages and reasons or none].”
 
