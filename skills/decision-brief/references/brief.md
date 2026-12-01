@@ -1,0 +1,65 @@
+# Brief format
+
+Use the eight headings below in order. The provenance line goes last. Limits are ceilings. Use one short line for an empty part. Use only facts that change the decision or guide the next check.
+
+## Evidence labels
+
+End each factual claim with exactly one bold lowercase label on the same line. Put one factual sentence on that line. Opinion, questions, instructions and version or process metadata have their own lines. Keep a claim and its evidence together in every section, including the header and decisions.
+
+| Label | Meaning to write on first use |
+| --- | --- |
+| **checked by running** | (I ran the linked command.) |
+| **checked by reading** | (I read the linked evidence.) |
+| **stated by the author** | (The author says this.) |
+| **not checked** | (I could not verify this.) |
+
+Write the claim, then `. **label**`. Add the meaning in parentheses immediately after its first label. On later uses leave the meaning off. Keep labels separate from the prose sentence. Use “checked by reading” for outcomes reported by CI, and “checked by running” only for commands you ran. Link checked claims to exact pinned source lines, a specific result, or the retained command output. Link author statements to their source when possible. Link words already in the sentence. A link's text is normally two to four plain words. Use plain URLs with spaces encoded.
+
+For evidence with no durable address, cite an enclosing line of pinned evidence in Proof via a link like `[the changed files](#evidence-1)`. At the end of Proof add a blockquoted line beginning `> <a id="evidence-1"></a>`, then give the source and exact relevant lines or the command, exit status and exact output. Put each continuation on a blockquoted line. Use a distinct positive integer for each anchor. Quote only what supports the claim and leave out sensitive text. Do not cite an anchor if the needed evidence cannot be shown. When command output is partial, make that explicit. Prefer immutable source or check links to keep the brief short.
+
+## Header
+
+Use four short lines with these prefixes, in order.
+
+1. `Version studied:` Link the seven-character head to the full commit, or link the short snapshot hash to an evidence anchor showing the full hash. Put base or snapshot details on this line if needed.
+2. `Attention:` Start with Routine, Needs attention, or Always in depth. Give the observed reason in the same sentence and label it.
+3. `Review request:` Say what the reviewer needs to decide or do. For deep review ask them to open the evidence and form a view first.
+4. `User impact:` Give the effect in one factual sentence and label it. Use a second labelled line in the user section if needed.
+
+## Not covered
+
+Start with `Unchecked claims: N.` Count every “not checked” claim printed anywhere. Then list up to four specific gaps, at most two sentences per point. These describe work you did not do. Include excluded areas, missing evidence and meaningful checks the reviewer should run. When there are no recorded gaps, use “No further coverage gaps recorded.”
+
+## Decisions for you
+
+Use up to five decision blocks, most important first. Each has a short `###` headline. Write what happens and to whom in at most three factual sentences. Write why it matters in at most two sentences. Use one sentence starting `Question:` and one starting `Recommended:`. Add one sentence starting `Strongest case against:` for the strongest challenge. Cite and label any factual reason. Keep a decision understandable without the other sections. If none requires judgment, use “No decision needed.” and one short reason.
+
+## What users will see
+
+At most five bullet points, one or two sentences each, by kind of user. Use a separate line for each labelled sentence. Use one short line if there is no evidenced change to describe.
+
+## Outside actions and changes to data and state
+
+Cover these ten areas in order. Use an entry beginning with the bold area name and up to three sentences about each change or uncertainty.
+
+Emails and other messages to people, Outside services, Database, Record states, Jobs, Settings, Flags, Dependencies, AI prompts, Running cost.
+
+List areas whose lack of change is supported together in one final `No change:` line. Cite the evidence for that statement and label it. Use “not checked” for unknown areas with a grouped entry when evidence is missing. Do not group known and unknown findings into one claim.
+
+## Scope against the plan
+
+Start with `Plan:` and name the plan or say where it was unavailable. List up to five gaps, at most two sentences each. Start each gap with “Missing”, “Partly done”, “Contradicts the plan” or “Outside the request”. Use a short line if the comparison yielded no recorded gap. Give a supported claim about what a plain revert would undo here or under Proof if it matters.
+
+## Proof
+
+At most eight bullets, one claim per bullet with a label. Include what each result actually exercised. End with needed evidence excerpts in blockquotes. If there is no proof to add, use one short line.
+
+## Code design: look here first
+
+Give at most three linked places and one question at each. Add a standalone `Run:` line with the existing command and the result to look for. If there is no useful command, say why. Use commands the reviewer can run on the pinned version with their normal safe test setup.
+
+End with `Approver's note (what I checked and what I decided): ______` and a single `Made with:` line. Use the pattern “Made with: [stages]. Agents: [count and models]. Skipped: [stages and reasons or none].”
+
+## Wording
+
+Write full sentences in common words. Aim for under 20 words. Keep each under 26 words. Use no semicolons or overall word limit. Cover user effects, plan fit, evidence and what a revert cannot undo. Include architecture, database, jobs, cost, settings, contracts, outside actions, AI, permissions and merge rules when touched. Keep code names out of paragraphs. Name a setting someone must set by hand once, in the Settings entry. The literal test command and quoted evidence are separate from prose. Explain unfamiliar terms when they first appear. Reuse the same words for the same thing. Avoid assurances such as “looks good”, “safe” or “no issues”.
