@@ -19,12 +19,13 @@ For evidence with no durable address, cite an enclosing line of pinned evidence 
 
 ## Header
 
-Use four short lines with these prefixes, in order. Keep all recommendations and assurances below the coverage gaps.
+Use five short lines with these prefixes, in order. Give no recommendation above the coverage gaps.
 
 1. `Version studied:` Link the seven-character head to the full commit, or link the short snapshot hash to an evidence anchor showing the full hash. Put base or snapshot details on this line if needed.
 2. `Attention:` Start with Routine, Needs attention, or Always in depth. Name the rule that applies and the observation that meets it. If you raised the level, say “raised because” and name the reason. Keep the line to one labelled sentence.
-3. `Review request:` Say what decision or review action is needed. Leave the choice to the reviewer. For deep review ask them to open the evidence and form a view first.
-4. `User impact:` Give the effect in one factual sentence and label it. Use a second labelled line in the user section if needed.
+3. `Review path:` Write “One agent because …” or “Several agents because …” and give the reason. If the highest path could not run in full, write “Serial checks because the several-agent path did not run in full: …” and say why.
+4. `Review request:` Say what to inspect. For deep review ask the reviewer to open the evidence and form a view first.
+5. `User impact:` Give the effect in one factual sentence and label it. Use a second labelled line in the user section if needed.
 
 ## Not covered
 
@@ -32,7 +33,7 @@ Start with `Unchecked claims: N.` Use the total number of **not checked** labels
 
 ## Decisions for you
 
-Use up to five decision blocks, most important first. Each has a short `###` headline. Write what happens and to whom in at most three factual sentences. Write why it matters in at most two sentences. Use one direct question starting `Question:` and one instruction starting `Recommended:`. Give factual reasons on labelled lines, including any factual premise in a question or recommendation. Add one labelled sentence starting `Strongest case against:` for the strongest challenge. Cite the evidence for checked facts. Keep a decision understandable without the other sections. If none requires judgment, use “No decision needed.” and one short reason.
+Use up to five decision blocks, most important first. Each has a short `###` headline. Write what happens and to whom in at most three factual sentences. Write why it matters in at most two sentences. Use one direct question starting `Question:` and one reviewer check starting `Recommended:`. Give factual reasons on labelled lines, including any factual premise in a question or recommendation. Add one labelled sentence starting `Strongest case against:` for the strongest challenge to that check or its reasoning. Cite the evidence for checked facts. Keep a decision understandable without the other sections. If none requires judgment, use “No decision needed.” and one short reason.
 
 ## What users will see
 
@@ -62,4 +63,6 @@ End with `Approver's note (what I checked and what I decided): ______` and a sin
 
 ## Wording
 
-Write full sentences in common words. Aim for under 20 words. Keep each under 26 words. Use no semicolons or overall word limit. Cover user effects, plan fit, evidence and what a revert cannot undo. Include architecture, database, jobs, cost, settings, contracts, outside actions, AI, permissions and merge rules when touched. Keep code names out of paragraphs. Name a setting someone must set by hand once, in the Settings entry. The literal test command and quoted evidence are separate from prose. Explain unfamiliar terms when they first appear. Reuse the same words for the same thing. Avoid assurances such as “looks good”, “safe” or “no issues”.
+Write full sentences in common words. Aim for under 20 words. Keep each under 26 words. Use no semicolons or overall word limit. Cover user effects, plan fit, evidence and what a revert cannot undo. Include architecture, database, jobs, cost, settings, contracts, outside actions, AI, permissions and integration rules when touched. Keep code names out of paragraphs. Name a setting someone must set by hand once, in the Settings entry. Explain unfamiliar terms at first use. Use the same words for the same thing.
+
+The whole brief guides the reviewer. Give no verdict or assurance, and leave out words like “approve”, “merge”, “block” and “safe”, even in headings or quoted evidence. Point to the source instead if a quote would include one. You can report the result of a named check.

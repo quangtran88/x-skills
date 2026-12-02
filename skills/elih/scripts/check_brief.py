@@ -45,16 +45,26 @@ COVERAGE_COUNT = re.compile(r"Unchecked claims: ([0-9]+)\.")
 COVERAGE_NOTE = re.compile(r"This count includes [\w -]+ (?:above|below)\.")
 NO_COVERAGE_GAPS = "No further coverage gaps recorded."
 NO_SCOPE_GAPS = "No further scope gaps recorded."
-OUTCOME = r"(?:approve|merge|ship|accept|reject|land|sign off|request changes)"
-HEADER_VERDICT = re.compile(
-    rf"(?:^|[.!?]\s+)(?:please\s+)?(?:(?:just|simply|immediately)\s+)?{OUTCOME}\b"
-    rf"|(?:^|[.!?]\s+)(?:(?:you|we)\s+)?(?:should|must|go ahead and|ready to|safe to|okay to)\s+{OUTCOME}\b"
-    r"|\bI (?:recommend|suggest)\b"
-    r"|\b(?:it|this|the change) (?:is|seems|looks) (?:safe|ready|good)\b"
-    r"|\b(?:looks? good|safe as is|all clear|risk[- ]free|nothing (?:else )?(?:is )?wrong"
-    r"|no (?:(?:known|remaining) )?(?:issues|problems|blockers))\b",
+OUTCOME = r"(?:ship|accept|reject|land|sign off|request changes)"
+VERDICT_WORDS = re.compile(
+    r"\b(?:approv(?:e[ds]?|ing|als?)|merg(?:e[ds]?|ing)|block(?:s|ed|ing|ers?)?|(?:un)?safe(?:ly)?)\b"
+    r"|\b(?:looks? good|all clear|risk[- ]free|nothing (?:else )?(?:is )?wrong"
+    r"|no (?:(?:known|remaining) )?(?:issues|problems)|no[- ]go)\b"
+    r"|\b(?:verdict|final disposition|overall result):",
     re.IGNORECASE,
 )
+DISPOSITION = re.compile(
+    rf"(?:^|[.!?]\s+)(?:please\s+)?(?:(?:just|simply|immediately)\s+)?{OUTCOME}\b"
+    rf"|(?:^|[.!?]\s+)(?:(?:you|we)\s+)?(?:should|must|go ahead and|ready to|okay to)\s+{OUTCOME}\b"
+    r"|\b(?:it|this|the change) (?:is|seems|looks) (?:ready|good)\b"
+    r"|^(?:(?:overall|review|change|result)(?: result)?[: ]+)?(?:pass(?:ed)?|fail(?:ed)?|go)[.!]?$",
+    re.IGNORECASE,
+)
+REVIEW_PATHS = {
+    "One agent because ": False,
+    "Several agents because ": True,
+    "Serial checks because the several-agent path did not run in full: ": True,
+}
 FACTUAL_REASON = re.compile(
     r"\b(?:because|since|given that|seeing that|as shown by|considering that)\b"
     r"|[,;]\s+(?:(?:and|as|but|while)\s+)?(?:all|it|the|they|this|we|which|whose)\b",
@@ -201,7 +211,7 @@ def check(text):
             errors.append(f"Evidence anchor {anchor} has no content.")
 
     header = parts["Header"]
-    require_prefixes(header, ("Version studied", "Attention", "Review request", "User impact"), "Header", errors)
+    require_prefixes(header, ("Version studied", "Attention", "Review path", "Review request", "User impact"), "Header", errors)
     versions = LINK.findall(header[0]) if header else []
     found_version = False
     for short, target in versions:
@@ -215,14 +225,17 @@ def check(text):
         errors.append("Link the seven-character version to its full commit or snapshot hash.")
     if len(header) < 2 or not re.match(r"Attention: (Routine|Needs attention|Always in depth)\b", header[1]):
         errors.append("Start the attention line with one of the three levels.")
-    if len(header) == 4 and not all(LABEL.search(header[i]) for i in (1, 3)):
-        errors.append("Label the attention reason and user impact.")
-    if len(header) == 4:
-        if not header[2][len("Review request:"):].strip():
+    if len(header) == 5:
+        if not all(LABEL.search(header[i]) for i in (1, 4)):
+            errors.append("Label the attention reason and user impact.")
+        deep = header[1].startswith("Attention: Always in depth")
+        path = header[2][len("Review path: "):]
+        if not any(deep == in_depth and path.startswith(prefix) and re.search(r"\w", path[len(prefix):])
+                   for prefix, in_depth in REVIEW_PATHS.items()):
+            errors.append("Name the path that ran and why. Reserve several agents or a disclosed serial fallback for Always in depth.")
+        if not header[3][len("Review request:"):].strip():
             errors.append("Give a review request.")
-        if header[1].startswith("Attention: Always in depth") and not re.search(
-            r"\b(?:first|before)\b", header[2], re.IGNORECASE
-        ):
+        if deep and not re.search(r"\b(?:first|before)\b", header[3], re.IGNORECASE):
             errors.append("Ask for an independent first look on an in-depth change.")
     gaps = parts["Not covered"]
     unchecked = COVERAGE_COUNT.fullmatch(gaps[0]) if gaps else None
@@ -239,6 +252,11 @@ def check(text):
         errors.append("Include one non-empty Run: line before the approver's note.")
     if len(closing) < 2 or closing[-2] != NOTE or not PROVENANCE.fullmatch(closing[-1]):
         errors.append("End with the approver's note and the Made with / Agents / Skipped line.")
+    elif len(header) == 5:
+        agents = int(re.search(r"\. Agents: (\d+)", closing[-1])[1])
+        if (path.startswith("One agent because ") and agents != 1
+            or path.startswith("Several agents because ") and agents < 3):
+            errors.append("Make the review path agree with the agents reported.")
 
     areas, ordered_entries = [], []
     settings_lines = set()
@@ -281,6 +299,12 @@ def check(text):
     active_section = ""
     for number, raw in enumerate(text.splitlines(), 1):
         line = raw.rstrip()
+        plain = LINK.sub(lambda match: match[1], line)
+        prose = re.sub(r"^(?:>\s*|#+\s*|[-*+]\s+)", "", plain.replace("**", ""))
+        value = re.sub(r"^[\w '\-]+:\s+", "", prose)
+        verdict = VERDICT_WORDS.search(plain) or DISPOSITION.search(value)
+        if verdict:
+            errors.append(f"Line {number}: guide the reviewer without a verdict or assurance ({verdict[0]!r}).")
         if line.startswith("## "):
             active_section = line[3:]
             continue
@@ -308,11 +332,8 @@ def check(text):
                 errors.append(f"Line {number}: use plain words for the link.")
             if target.startswith("#") and target[1:] not in anchors:
                 errors.append(f"Line {number}: missing evidence anchor {target}.")
-        plain = LINK.sub(lambda match: match[1], line)
-        if active_section == HEADINGS[0]:
-            value = LABEL.split(plain.partition(":")[2])[0].strip().replace("**", "")
-            if HEADER_VERDICT.search(value):
-                errors.append(f"Line {number}: keep recommendations and assurances out of the Header.")
+        if active_section == HEADINGS[0] and re.search(r"\bI (?:recommend|suggest)\b", plain, re.IGNORECASE):
+            errors.append(f"Line {number}: keep recommendations out of the Header.")
         if ";" in plain:
             errors.append(f"Line {number}: use separate sentences in place of a semicolon.")
         if chr(96) in plain and not (active_section == HEADINGS[4] and line in settings_lines):
