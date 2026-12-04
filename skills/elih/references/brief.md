@@ -19,14 +19,15 @@ For evidence with no durable address, cite an enclosing line of pinned evidence 
 
 ## Header
 
-Use six short lines with these prefixes, in order. Give no recommendation above the coverage gaps.
+Use seven short lines with these prefixes, in order. Give no recommendation above the coverage gaps.
 
 1. `Version studied:` Link the seven-character head to the full commit, or link the short snapshot hash to an evidence anchor showing the full hash. Put base or snapshot details on this line if needed.
 2. `Attention:` Start with Routine, Needs attention, or Always in depth. Name the rule that applies and the observation that meets it. If you raised the level, say “raised because” and name the reason. Keep the line to one labelled sentence.
 3. `Review path:` Write “One agent because …” or “Several agents because …” and give the reason. If the highest path could not run in full, write “Serial checks because the several-agent path did not run in full: …” and say why.
-4. `Wording pass:` Write “Separate helper.” or “Writer.” The wording helper counts in the final agent total.
-5. `Review request:` Say what to inspect. For deep review ask the reviewer to open the evidence and form a view first.
-6. `User impact:` Give the effect in one labelled sentence.
+4. `Meaning check:` Write “Critic changed N product lines.” or “Writer changed N product lines.” Include zero when no product line changed.
+5. `Wording pass:` Write “Separate helper.” or “Writer.” The wording helper counts in the final agent total.
+6. `Review request:` Say what to inspect. For deep review ask the reviewer to open the evidence and form a view first.
+7. `User impact:` Give the effect and its limits in one labelled sentence.
 
 ## Product layer
 

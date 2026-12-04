@@ -76,6 +76,7 @@ REVIEW_PATHS = {
     "Several agents because ": True,
     "Serial checks because the several-agent path did not run in full: ": True,
 }
+MEANING_CHECK = re.compile(r"Meaning check: (Critic|Writer) changed (?:0|[1-9][0-9]*) product lines?\.")
 FACTUAL_REASON = re.compile(
     r"\b(?:because|since|given that|seeing that|as shown by|considering that)\b"
     r"|[,;]\s+(?:(?:and|as|but|while)\s+)?(?:all|it|the|they|this|we|which|whose)\b",
@@ -330,7 +331,7 @@ def check(text):
     header = parts["Header"]
     prefixes = ("Version studied", "Attention", "Review path", "Review request", "User impact")
     if product is not None:
-        prefixes = prefixes[:3] + ("Wording pass",) + prefixes[3:]
+        prefixes = prefixes[:3] + ("Meaning check", "Wording pass") + prefixes[3:]
     require_prefixes(header, prefixes, "Header", errors)
     versions = LINK.findall(header[0]) if header else []
     found_version = False
@@ -353,8 +354,15 @@ def check(text):
         if not any(deep == in_depth and path.startswith(prefix) and re.search(r"\w", path[len(prefix):])
                    for prefix, in_depth in REVIEW_PATHS.items()):
             errors.append("Name the path that ran and why. Reserve several agents or a disclosed serial fallback for Always in depth.")
-        if product is not None and header[3] not in ("Wording pass: Separate helper.", "Wording pass: Writer."):
-            errors.append("Name who did the wording pass in the Header.")
+        if product is not None:
+            meaning = MEANING_CHECK.fullmatch(header[3])
+            if not meaning:
+                errors.append("Name the critic or writer and the number of product lines changed in Meaning check.")
+            elif (path.startswith("Several agents because ") and meaning[1] != "Critic"
+                  or path.startswith("One agent because ") and meaning[1] != "Writer"):
+                errors.append("Use the critic for the several-agent meaning check and the writer for the one-agent check.")
+            if header[4] not in ("Wording pass: Separate helper.", "Wording pass: Writer."):
+                errors.append("Name who did the wording pass in the Header.")
         if not header[-2][len("Review request:"):].strip():
             errors.append("Give a review request.")
         if deep and not re.search(r"\b(?:first|before)\b", header[-2], re.IGNORECASE):
@@ -376,7 +384,7 @@ def check(text):
         errors.append("End with the approver's note and the Made with / Agents / Skipped line.")
     elif len(header) == len(prefixes):
         agents = int(re.search(r"\. Agents: (\d+)", closing[-1])[1])
-        wording_helper = int(product is not None and header[3] == "Wording pass: Separate helper.")
+        wording_helper = int(product is not None and header[4] == "Wording pass: Separate helper.")
         if (path.startswith("One agent because ") and agents != 1 + wording_helper
             or path.startswith("Several agents because ") and agents < 3 + wording_helper
             or agents <= wording_helper):
