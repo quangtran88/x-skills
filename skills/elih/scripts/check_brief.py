@@ -48,7 +48,7 @@ CHECK = re.compile(
     r"|/checks\?check_run_id=\d+|/(?:pipelines|job)/(?:[^/#?]+/)*\d+)(?:[/#?&].*)?$"
 )
 BULLET = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
-GAP = re.compile(r"^(?:Missing|Partly done|Contradicts the plan|Outside the request)\b")
+GAP = re.compile(r"^(?:(?:Missing|Partly done|Contradicts the plan|Outside the request)\b|Mechanical:)")
 AREA = re.compile(r"\b(?:" + "|".join(AREAS) + r")\b", re.IGNORECASE)
 AREA_ORDER = {area.lower(): position for position, area in enumerate(AREAS)}
 ABBREVIATION = re.compile(r"\b(?:a\.m\.|p\.m\.|e\.g\.|i\.e\.|vs\.|etc\.|U\.S\.)", re.IGNORECASE)
@@ -239,7 +239,19 @@ def check_section_limits(parts, errors):
     for name, (item_limit, sentence_limit) in limits.items():
         points = items(parts[name])
         if name == "Scope against the plan":
+            mechanical = [item for item in points[1:] if BULLET.match(item[0]) and BULLET.sub("", item[0]).startswith("Mechanical:")]
+            if len(mechanical) > 1:
+                errors.append("Use at most one Mechanical: line in Scope.")
+            for item in mechanical:
+                body = LINK.sub(lambda match: match[1], LABEL.split(BULLET.sub("", item[0]))[0])
+                if not re.match(r"Mechanical: (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)\b(?:[\s-]+[\w-]+)*\s+[A-Za-z][\w-]*", body, re.IGNORECASE):
+                    errors.append("Give Mechanical: a space, count and kind.")
+                if len(item) > 1:
+                    errors.append("Use no continuation lines under a Mechanical: bullet.")
+                if sum(len(sentences(BULLET.sub("", LABEL.split(line)[0]))) for line in item) > sentence_limit:
+                    errors.append("Scope Mechanical: bullet has more than 2 sentences.")
             points = [item for item in points[1:] if BULLET.match(item[0])]
+            points = [item for item in points if not BULLET.sub("", item[0]).startswith("Mechanical:")]
             reverts = [item for item in points if BULLET.sub("", item[0]).startswith("A plain revert ")]
             if len(reverts) > 1:
                 errors.append("Use one short revert note under Scope.")
@@ -298,8 +310,92 @@ def check_section_limits(parts, errors):
             errors.append(f"{decisions[start][4:]} has more than eight sentences.")
 
 
+def strip_sketches(text, errors):
+    lines = text.splitlines()
+    kept = list(lines)
+    section = ""
+    in_product = False
+    place = None
+    used_places = set()
+    count = 0
+    notes = set()
+    contents = set()
+    index = 0
+    while index < len(lines):
+        line = lines[index].rstrip()
+        if line in (PRODUCT_LAYER, ENGINEERING_LAYER):
+            in_product = line == PRODUCT_LAYER
+            section = ""
+        if line.startswith("## "):
+            section = line[3:]
+        opening = re.fullmatch(r"\s*(`{3,})([^`~]*)", line)
+        if opening:
+            count += 1
+            if in_product or section != HEADINGS[-1] or place is None:
+                errors.append(f"Line {index + 1}: put each sketch directly under a code design place.")
+            elif place in used_places:
+                errors.append(f"Line {index + 1}: use at most one sketch per place.")
+            else:
+                used_places.add(place)
+            start = index
+            fence = opening[1]
+            index += 1
+            while index < len(lines):
+                candidate = lines[index].strip()
+                if re.fullmatch(re.escape(fence[0]) + "{" + str(len(fence)) + r",}", candidate):
+                    break
+                if (candidate in (PRODUCT_LAYER, ENGINEERING_LAYER, NOTE)
+                    or candidate in ("## " + heading for heading in HEADINGS)
+                    or candidate.startswith(("Run:", "Made with:"))):
+                    break
+                index += 1
+            closed = index < len(lines) and bool(re.fullmatch(re.escape(fence[0]) + "{" + str(len(fence)) + r",}", lines[index].strip()))
+            if not closed:
+                errors.append(f"Line {start + 1}: close the sketch fence.")
+                kept[start] = ""
+                place = None
+                index = start + 1
+                continue
+            if index - start - 1 > 12:
+                errors.append(f"Line {start + 1}: use at most 12 lines in a sketch.")
+            if not any(line.strip() for line in lines[start + 1:index]):
+                errors.append(f"Line {start + 1}: a sketch cannot be empty.")
+            contents.update(range(start + 1, index))
+            for position in range(start, index + 1):
+                kept[position] = ""
+            if index + 1 >= len(lines) or not lines[index + 1].lstrip().startswith("Sketch:"):
+                errors.append(f"Line {start + 1}: follow the fence with a Sketch: line.")
+            else:
+                sketch = lines[index + 1].strip()
+                if not re.match(r"Sketch: \S", sketch) or not re.search(r"[A-Za-z0-9]", LABEL.split(sketch[7:])[0]):
+                    errors.append(f"Line {index + 2}: give Sketch: a space and prose.")
+                marks = list(LABEL.finditer(sketch))
+                if len(marks) != 1 or marks[0][1] not in ("checked by reading", "not checked"):
+                    errors.append(f"Line {index + 2}: use one reading or not checked label on the sketch.")
+                elif marks[0][1] == "checked by reading" and not any(BLOB.fullmatch(target) or re.fullmatch(r"#evidence-[1-9][0-9]*", target) for _, target in LINK.findall(sketch)):
+                    errors.append(f"Line {index + 2}: link the sketch to pinned source lines or an evidence anchor.")
+                notes.add(index + 1)
+            index += 1
+            continue
+        if section == HEADINGS[-1] and line.strip() and not line.startswith("## "):
+            if not line.lstrip().startswith("Sketch:"):
+                if BULLET.match(line) or not line[:1].isspace():
+                    place = index if not line.startswith(("Run:", "Made with:")) and line not in (NOTE, "No specific place was available.") else None
+            else:
+                if index not in notes:
+                    place = None
+        else:
+            place = None
+        index += 1
+    if count > 3:
+        errors.append("Use at most three sketches.")
+    return "\n".join(kept), notes, contents
+
+
 def check(text):
     errors = []
+    original_lines = text.splitlines()
+    text, sketch_notes, sketch_contents = strip_sketches(text, errors)
     lines = [line.rstrip() for line in text.splitlines() if line.strip()]
     lines, product, records = split_layers(lines, errors)
     parts = sections(lines, errors)
@@ -425,25 +521,30 @@ def check(text):
     if ordered_entries != sorted(ordered_entries):
         errors.append("Put outside-action entries in the order shown in the format.")
 
-    check_section_limits(parts, errors)
+    limit_lines = [line.rstrip() for index, line in enumerate(text.splitlines()) if line.strip() and index not in sketch_notes]
+    limit_engineering, _, _ = split_layers(limit_lines, [])
+    check_section_limits(sections(limit_engineering, []), errors)
     seen = set()
     unchecked_count = 0
     active_section = ""
     in_product = False
     for number, raw in enumerate(text.splitlines(), 1):
-        line = raw.rstrip()
-        if line in (PRODUCT_LAYER, ENGINEERING_LAYER):
+        in_sketch = number - 1 in sketch_contents
+        line = original_lines[number - 1].strip() if in_sketch else raw.rstrip()
+        if not in_sketch and line in (PRODUCT_LAYER, ENGINEERING_LAYER):
             in_product = line == PRODUCT_LAYER
             continue
-        if not in_product:
+        if not in_product and not in_sketch:
             line = RECORD.sub("", line)
         plain = LINK.sub(lambda match: match[1], line)
+        if in_sketch and len(re.findall(r"\S*\w\S*", plain)) > 12:
+            errors.append(f"Line {number}: a sketch line exceeds 12 words.")
         prose = re.sub(r"^(?:>\s*|#+\s*|[-*+]\s+)", "", plain.replace("**", ""))
         value = re.sub(r"^[\w '\-]+:\s+", "", prose)
         verdict = VERDICT_WORDS.search(plain) or DISPOSITION.search(value)
         if verdict:
             errors.append(f"Line {number}: guide the reviewer without a verdict or assurance ({verdict[0]!r}).")
-        if line.startswith("## "):
+        if not in_sketch and line.startswith("## "):
             active_section = line[3:]
             continue
         if not line.strip() or (line.startswith(">") and active_section == "Proof"):
@@ -474,16 +575,19 @@ def check(text):
             errors.append(f"Line {number}: keep recommendations out of the Header.")
         if ";" in plain:
             errors.append(f"Line {number}: use separate sentences in place of a semicolon.")
-        if chr(96) in plain and not (active_section == HEADINGS[4] and line in settings_lines):
+        if chr(96) in plain and not in_sketch and not (active_section == HEADINGS[4] and line in settings_lines):
             errors.append(f"Line {number}: code marks are reserved for manual settings.")
         prose = LABEL.split(line)[0]
-        if active_section != HEADINGS[2] and re.search(r"(?:^|:\s+)(?:Recommended|Recommendation|Strongest case against):", prose):
+        recommendation_text = BULLET.sub("", prose) if in_sketch else prose
+        if active_section != HEADINGS[2] and re.search(r"(?:^|:\s+)(?:Recommended|Recommendation|Strongest case against):", recommendation_text):
             errors.append(f"Line {number}: put recommendations and challenges after the gaps, in a decision.")
         if prose.startswith("No change:"):
             prose = AREA.sub("", prose)
         for sentence in sentences(prose):
             if len(re.findall(r"\S*\w\S*", sentence)) > 25:
                 errors.append(f"Line {number}: a sentence exceeds 25 words.")
+        if in_sketch:
+            continue
         marks = list(LABEL.finditer(line))
         if active_section == HEADINGS[1] and line in coverage and line != NO_COVERAGE_GAPS:
             if not any(mark[1] == "not checked" for mark in marks):

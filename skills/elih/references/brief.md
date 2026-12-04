@@ -57,6 +57,8 @@ Use up to five decision blocks, most important first. Each has a short `###` hea
 
 At most five bullet points, one or two sentences each, by kind of user. Indent a second labelled line under its bullet. If there is no evidenced change, write “No user-facing change to describe.”
 
+Trial until 17 Dec 2026 (Quang, hub item 158). For a visible change, look for a screenshot, recording or mock-up. Check the pinned pull request's body, comments and linked files. If one exists, link it in the first engineering bullet using two to four plain words. Label it “stated by the author” unless you checked the screen yourself. Do not take screenshots yourself. Mirror that bullet through a record link in the product layer.
+
 ## Outside actions and changes to data and state
 
 Cover these ten areas in order. Use an entry beginning with the bold area name and up to three sentences about each change or uncertainty.
@@ -69,6 +71,8 @@ List areas whose lack of change is supported together in one final `No change:` 
 
 Start with a labelled `Plan:` line naming the plan or saying where it was unavailable. List up to five gaps, at most two sentences each. Start each gap with “Missing”, “Partly done”, “Contradicts the plan” or “Outside the request”. Label every scope claim, including prose outside the list. If the comparison yielded no gaps, use “No further scope gaps recorded.” Give a supported claim about what a plain revert would undo here or under Proof if it matters.
 
+Trial until 17 Dec 2026 (Quang, hub item 158): Group mechanical edits into one labelled line starting “Mechanical:” with a count and kind. Mechanical edits include renames, import moves, formatting and generated files. Spell out only changes that carry risk. Use a bullet in Engineering evidence and link its record from Plan fit.
+
 ## Proof
 
 At most eight bullets, one claim per bullet with a label. Include what each result actually exercised. End with needed evidence excerpts in blockquotes that start with an anchor. If there is no proof to add, write “No further proof to add.”
@@ -76,6 +80,10 @@ At most eight bullets, one claim per bullet with a label. Include what each resu
 ## Code design: look here first
 
 Give at most three places. Link each to exact source or a retained evidence anchor and ask one question. If there is no source location, write “No specific place was available.” Add a standalone `Run:` line with the existing command and the result to look for. If there is no useful command, say why. Use commands the reviewer can run on the pinned version with their normal safe test setup.
+
+Each place may have one small code-shaped sketch directly under its line. Use a fenced block of at most 12 lines for pseudocode, a call tree or a structural before-and-after. Keep each line inside the fence to at most 12 words. Follow the fence immediately with a “Sketch:” line saying what to inspect and what would prove it wrong. Use one sentence and exactly one evidence label on that line. Use “checked by reading” only after tracing every arrow, branch and order against linked lines of pinned source. Otherwise use “not checked”. Put any unchecked point that could change the decision on its own labelled line beside the decision or in Not covered. Never put code, logs or error text inside an image. Sketches belong only in this engineering section.
+
+Trial until 17 Dec 2026 (Quang, hub item 158): For work across services or with waits, a sketch may use numbered steps. For a structural change, use a structural before-and-after. Mechanical edits need no picture.
 
 End with `Approver's note (what I checked and what I decided): ______` and a single `Made with:` line. Use the pattern “Made with: [stages]. Agents: [count and models]. Skipped: [stages and reasons or none].”
 
