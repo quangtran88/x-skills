@@ -1,6 +1,6 @@
 # Brief format
 
-Use the eight headings below in order. The provenance line goes last. Limits are ceilings. Use one short line for an empty part. Use only facts that change the decision or guide the next check.
+Use one brief with the header, product layer, then engineering evidence. The provenance line goes last. Limits are ceilings. Use one short line for an empty part.
 
 ## Evidence labels
 
@@ -19,17 +19,34 @@ For evidence with no durable address, cite an enclosing line of pinned evidence 
 
 ## Header
 
-Use five short lines with these prefixes, in order. Give no recommendation above the coverage gaps.
+Use six short lines with these prefixes, in order. Give no recommendation above the coverage gaps.
 
 1. `Version studied:` Link the seven-character head to the full commit, or link the short snapshot hash to an evidence anchor showing the full hash. Put base or snapshot details on this line if needed.
 2. `Attention:` Start with Routine, Needs attention, or Always in depth. Name the rule that applies and the observation that meets it. If you raised the level, say “raised because” and name the reason. Keep the line to one labelled sentence.
 3. `Review path:` Write “One agent because …” or “Several agents because …” and give the reason. If the highest path could not run in full, write “Serial checks because the several-agent path did not run in full: …” and say why.
-4. `Review request:` Say what to inspect. For deep review ask the reviewer to open the evidence and form a view first.
-5. `User impact:` Give the effect in one factual sentence and label it. Use a second labelled line in the user section if needed.
+4. `Wording pass:` Write “Separate helper.” or “Writer.” The wording helper counts in the final agent total.
+5. `Review request:` Say what to inspect. For deep review ask the reviewer to open the evidence and form a view first.
+6. `User impact:` Give the effect in one labelled sentence.
+
+## Product layer
+
+After the header print `# Product view` and these `##` headings in order:
+
+1. **What changes for users**. Copy the user effects from below in plain words.
+2. **Plan fit**. Copy the plan and every gap from below, including work that is missing, partial or outside the request.
+3. **Touched areas**. One sentence on what could change a product decision, such as data, access, cost, dependencies, settings or messages. Put the same sentence under Proof below.
+4. **Product decisions**. Copy each engineering `Question:` without the prefix. Start it with a bold owner tag, **Product**, **Engineering** or **Release**. Keep factual premises on their own linked, labelled lines below the question. Include every condition or gap that changes the decision.
+5. **Not covered**. Repeat the full list and the same unchecked count below.
+
+For each copied line append a unique anchor to its engineering original, after the label and any label definition, for example `<a id="record-1"></a>`. In the product line link an ordinary phrase to `#record-1` and use the same words and label as below. Copy the sentence without any engineering prefix such as `Plan:`. Leave out technical links and paths in the product layer. Use the empty line from below when there is nothing to list. The wording pass flags hard words only. Edit both copies together and recheck the meaning.
+
+## Engineering evidence
+
+Print `# Engineering evidence` and use the following seven `##` sections in order. Link claims to pinned sources or exact output and add technical detail here.
 
 ## Not covered
 
-Start with `Unchecked claims: N.` Use the total number of **not checked** labels in the whole brief, including this list. List every specific coverage gap. The list has no cap. Use one sentence and one **not checked** label per line. Include excluded areas and missing evidence. When an excluded file contains secrets or is a .env file, name the file and say its contents were not read. When there are no recorded gaps, use “No further coverage gaps recorded.”
+Start with `Unchecked claims: N.` Count the **not checked** labels in the header and engineering record once. The product view repeats that count. List every specific coverage gap, without a cap, in one sentence per line with the **not checked** label. Include excluded areas and missing evidence. For a secret-bearing or .env file, name it and say its contents were not read. When there are no recorded gaps, use “No further coverage gaps recorded.”
 
 ## Decisions for you
 

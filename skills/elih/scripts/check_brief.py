@@ -15,6 +15,15 @@ HEADINGS = (
     "Proof",
     "Code design: look here first",
 )
+PRODUCT_LAYER = "# Product view"
+ENGINEERING_LAYER = "# Engineering evidence"
+PRODUCT_SECTIONS = {
+    "What changes for users": "What users will see",
+    "Plan fit": "Scope against the plan",
+    "Touched areas": "Proof",
+    "Product decisions": "Decisions for you",
+    "Not covered": "Not covered",
+}
 AREAS = (
     "Emails and other messages to people", "Outside services", "Database",
     "Record states", "Jobs", "Settings", "Flags", "Dependencies",
@@ -29,6 +38,8 @@ LABELS = {
 LINK = re.compile(r"\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)")
 LABEL = re.compile(r"\*\*(" + "|".join(LABELS) + r")\*\*", re.IGNORECASE)
 EVIDENCE = re.compile(r'^> <a id="(evidence-[1-9][0-9]*)"></a>\s*(.*)$')
+RECORD = re.compile(r' <a id="(record-[1-9][0-9]*)"></a>$')
+OWNER = re.compile(r"^\*\*(?:Product|Engineering|Release)\*\* ")
 SHA = r"(?:[0-9a-f]{40}|[0-9a-f]{64})"
 VERSION = re.compile(rf"https://[^/]+/.+/(?:commit|commits)/({SHA})$")
 BLOB = re.compile(rf"https://[^/]+/.+/(?:blob|src)/{SHA}/.+#(?:L\d+(?:-L?\d+)?|lines-\d+(?::\d+)?)$")
@@ -98,6 +109,109 @@ def sections(lines, errors):
         else:
             result[next(reversed(result))].append(line)
     return result
+
+
+def split_layers(lines, errors):
+    markers = [(i, line) for i, line in enumerate(lines) if line in (PRODUCT_LAYER, ENGINEERING_LAYER)]
+    if [line for _, line in markers] != [PRODUCT_LAYER, ENGINEERING_LAYER]:
+        errors.append("Place Product view before Engineering evidence, after the Header.")
+        return lines, None, {}
+    (start, _), (end, _) = markers
+    product = lines[start + 1:end]
+    engineering = []
+    records = {}
+    section = ""
+    for line in lines[end + 1:]:
+        if line.startswith("## "):
+            section = line[3:]
+        anchor = RECORD.search(line)
+        if anchor:
+            line = line[:anchor.start()]
+            if anchor[1] in records:
+                errors.append(f"Duplicate engineering record {anchor[1]}.")
+            records[anchor[1]] = (section, line)
+        engineering.append(line)
+    if any(line.startswith("## ") for line in lines[1:start]):
+        errors.append("Place Product view directly after the Header.")
+    return lines[:start] + engineering, product, records
+
+
+def record_claim(line):
+    body = BULLET.sub("", line.strip())
+    body = OWNER.sub("", body)
+    body = re.sub(r"^(?:Plan|Question|Recommended|Strongest case against): ", "", body)
+    parts = LABEL.split(body, maxsplit=1)
+    return LINK.sub(lambda match: match[1], parts[0]).strip(), parts[1] if len(parts) > 1 else ""
+
+
+def check_product(lines, engineering, records, errors):
+    headings = [line[3:] for line in lines if line.startswith("## ")]
+    if not lines or lines[0] != "## What changes for users" or headings != list(PRODUCT_SECTIONS):
+        errors.append("Use all five Product view headings in order.")
+        return
+    empty_lines = {
+        "What changes for users": "No user-facing change to describe.",
+        "Product decisions": "No decision needed.",
+        "Not covered": NO_COVERAGE_GAPS,
+    }
+    used = set()
+    questions = []
+    needs_premise = False
+    section = ""
+    counts = dict.fromkeys(PRODUCT_SECTIONS, 0)
+    for line in lines:
+        if line.startswith("## "):
+            section = line[3:]
+            continue
+        matching = PRODUCT_SECTIONS[section]
+        content = BULLET.sub("", line.strip())
+        if section == "Not covered" and COVERAGE_COUNT.fullmatch(content):
+            if counts[section] or content != next(iter(engineering[matching]), ""):
+                errors.append("Use the same unchecked count first in both Not covered sections.")
+            counts[section] += 1
+            continue
+        counts[section] += 1
+        if content == empty_lines.get(section) and content in engineering[matching]:
+            continue
+        if section == "Product decisions":
+            if OWNER.match(content) and content.endswith("?") and not LABEL.search(content):
+                if needs_premise:
+                    errors.append("Give each product question a linked premise.")
+                questions.append(OWNER.sub("", content))
+                needs_premise = True
+                continue
+            if not questions:
+                errors.append("Start each product decision with an owner-tagged question.")
+            needs_premise = False
+        links = LINK.findall(content)
+        target = links[0][1][1:] if len(links) == 1 and links[0][1].startswith("#") else ""
+        if target not in records or records[target][0] != matching:
+            errors.append(f"Link each {section} statement to its engineering line.")
+            continue
+        if target in used:
+            errors.append(f"Use engineering record {target} once in the Product view.")
+        used.add(target)
+        claim = record_claim(content)
+        if not claim[1] or claim != record_claim(records[target][1]):
+            errors.append(f"Copy the complete statement and label from {target}.")
+    if not all(counts.values()) or counts["Touched areas"] != 1:
+        errors.append("Fill all product sections and use one Touched areas line.")
+    decision_questions = [line for line in engineering["Decisions for you"] if line.startswith("Question:")]
+    if questions != [record_claim(line)[0] for line in decision_questions] or needs_premise:
+        errors.append("Repeat each engineering question with its owner and linked premises.")
+    if any(LABEL.search(line) for line in decision_questions):
+        errors.append("Keep factual premises on linked, labelled lines outside product questions.")
+    top_gaps = lines[lines.index("## Not covered") + 1:]
+    bottom_gaps = [line for line in engineering["Not covered"][1:] if not COVERAGE_NOTE.fullmatch(line)]
+    if (not top_gaps or top_gaps[0] != next(iter(engineering["Not covered"]), "")
+        or len(top_gaps[1:]) != len(bottom_gaps)):
+        errors.append("Repeat the complete Not covered list and count in both layers.")
+    if used != set(records):
+        errors.append("Use every marked engineering record in the Product view.")
+    for matching in ("What users will see", "Scope against the plan", "Not covered"):
+        marked = {line for section, line in records.values() if section == matching}
+        if any(LABEL.search(line) and line not in marked for line in engineering[matching]):
+            errors.append(f"Include each {matching} claim in the Product view.")
 
 
 def require_prefixes(lines, prefixes, name, errors):
@@ -186,9 +300,12 @@ def check_section_limits(parts, errors):
 def check(text):
     errors = []
     lines = [line.rstrip() for line in text.splitlines() if line.strip()]
+    lines, product, records = split_layers(lines, errors)
     parts = sections(lines, errors)
     if not parts:
         return errors
+    if product is not None:
+        check_product(product, parts, records, errors)
 
     proof = parts["Proof"]
     anchors = {}
@@ -211,7 +328,10 @@ def check(text):
             errors.append(f"Evidence anchor {anchor} has no content.")
 
     header = parts["Header"]
-    require_prefixes(header, ("Version studied", "Attention", "Review path", "Review request", "User impact"), "Header", errors)
+    prefixes = ("Version studied", "Attention", "Review path", "Review request", "User impact")
+    if product is not None:
+        prefixes = prefixes[:3] + ("Wording pass",) + prefixes[3:]
+    require_prefixes(header, prefixes, "Header", errors)
     versions = LINK.findall(header[0]) if header else []
     found_version = False
     for short, target in versions:
@@ -225,17 +345,19 @@ def check(text):
         errors.append("Link the seven-character version to its full commit or snapshot hash.")
     if len(header) < 2 or not re.match(r"Attention: (Routine|Needs attention|Always in depth)\b", header[1]):
         errors.append("Start the attention line with one of the three levels.")
-    if len(header) == 5:
-        if not all(LABEL.search(header[i]) for i in (1, 4)):
+    if len(header) == len(prefixes):
+        if not all(LABEL.search(line) for line in (header[1], header[-1])):
             errors.append("Label the attention reason and user impact.")
         deep = header[1].startswith("Attention: Always in depth")
         path = header[2][len("Review path: "):]
         if not any(deep == in_depth and path.startswith(prefix) and re.search(r"\w", path[len(prefix):])
                    for prefix, in_depth in REVIEW_PATHS.items()):
             errors.append("Name the path that ran and why. Reserve several agents or a disclosed serial fallback for Always in depth.")
-        if not header[3][len("Review request:"):].strip():
+        if product is not None and header[3] not in ("Wording pass: Separate helper.", "Wording pass: Writer."):
+            errors.append("Name who did the wording pass in the Header.")
+        if not header[-2][len("Review request:"):].strip():
             errors.append("Give a review request.")
-        if deep and not re.search(r"\b(?:first|before)\b", header[3], re.IGNORECASE):
+        if deep and not re.search(r"\b(?:first|before)\b", header[-2], re.IGNORECASE):
             errors.append("Ask for an independent first look on an in-depth change.")
     gaps = parts["Not covered"]
     unchecked = COVERAGE_COUNT.fullmatch(gaps[0]) if gaps else None
@@ -252,10 +374,12 @@ def check(text):
         errors.append("Include one non-empty Run: line before the approver's note.")
     if len(closing) < 2 or closing[-2] != NOTE or not PROVENANCE.fullmatch(closing[-1]):
         errors.append("End with the approver's note and the Made with / Agents / Skipped line.")
-    elif len(header) == 5:
+    elif len(header) == len(prefixes):
         agents = int(re.search(r"\. Agents: (\d+)", closing[-1])[1])
-        if (path.startswith("One agent because ") and agents != 1
-            or path.startswith("Several agents because ") and agents < 3):
+        wording_helper = int(product is not None and header[3] == "Wording pass: Separate helper.")
+        if (path.startswith("One agent because ") and agents != 1 + wording_helper
+            or path.startswith("Several agents because ") and agents < 3 + wording_helper
+            or agents <= wording_helper):
             errors.append("Make the review path agree with the agents reported.")
 
     areas, ordered_entries = [], []
@@ -297,8 +421,14 @@ def check(text):
     seen = set()
     unchecked_count = 0
     active_section = ""
+    in_product = False
     for number, raw in enumerate(text.splitlines(), 1):
         line = raw.rstrip()
+        if line in (PRODUCT_LAYER, ENGINEERING_LAYER):
+            in_product = line == PRODUCT_LAYER
+            continue
+        if not in_product:
+            line = RECORD.sub("", line)
         plain = LINK.sub(lambda match: match[1], line)
         prose = re.sub(r"^(?:>\s*|#+\s*|[-*+]\s+)", "", plain.replace("**", ""))
         value = re.sub(r"^[\w '\-]+:\s+", "", prose)
@@ -330,7 +460,7 @@ def check(text):
         for words, target in links:
             if re.search(r"[/\\]|\.\w{1,6}\b|\bL\d+\b", words):
                 errors.append(f"Line {number}: use plain words for the link.")
-            if target.startswith("#") and target[1:] not in anchors:
+            if target.startswith("#") and target[1:] not in (records if in_product else anchors):
                 errors.append(f"Line {number}: missing evidence anchor {target}.")
         if active_section == HEADINGS[0] and re.search(r"\bI (?:recommend|suggest)\b", plain, re.IGNORECASE):
             errors.append(f"Line {number}: keep recommendations out of the Header.")
@@ -362,8 +492,10 @@ def check(text):
             or not re.search(r"""[.!?]['"’”]? $""", line[:marks[0].start()])):
             errors.append(f"Line {number}: use one lowercase label at the end and explain it on first use only.")
         seen.add(label)
-        unchecked_count += sum(mark[1] == "not checked" for mark in marks)
-        retained_output = any(target.startswith("#") and target[1:] in anchors for _, target in links)
+        if not in_product:
+            unchecked_count += sum(mark[1] == "not checked" for mark in marks)
+        retained_output = any(target.startswith("#") and target[1:] in (records if in_product else anchors)
+                              for _, target in links)
         reading_link = any(BLOB.fullmatch(target) or CHECK.fullmatch(target) for _, target in links)
         if label.startswith("checked by") and not (retained_output or label == "checked by reading" and reading_link):
             errors.append(f"Line {number}: link the checked claim to exact lines or a result.")
